@@ -1,0 +1,8 @@
+streamlit>=1.36
+python-dotenv>=1.0
+pydantic>=2.7
+pandas>=2.2
+sqlalchemy>=2.0
+requests>=2.32
+plotly>=5.22
+pydantic-settings>=2.3
