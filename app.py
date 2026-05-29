@@ -32,6 +32,7 @@ st.caption('OpenClaw + Hermes + Codex + Local Sandbox + External DB + Paperclip-
 with st.sidebar:
     st.header('Runtime')
     st.write(f'**Mode:** `{settings.run_mode}`')
+    st.write(f'**LLM Provider:** `{settings.llm_provider}`')
     st.write(f'**DB:** `{settings.database_url}`')
     st.write(f'**Workspace:** `{settings.workspace_path}`')
     if settings.run_mode != 'live':
@@ -39,8 +40,20 @@ with st.sidebar:
     else:
         st.warning('live 모드입니다. 로컬 CLI/샌드박스 명령이 실행될 수 있습니다.')
     st.divider()
-    st.markdown('**기본 CLI 템플릿**')
-    st.code(f'Codex: {settings.codex_command_template}\nOpenClaw: {settings.openclaw_command_template}\nHermes: {settings.hermes_command_template}', language='bash')
+    st.markdown('**기본 CLI / API 설정**')
+    hf_status = 'set' if settings.hf_token else 'missing'
+    st.code(
+        f'Codex: {settings.codex_command_template}\n'
+        f'OpenClaw: {settings.openclaw_command_template}\n'
+        f'Hermes: {settings.hermes_command_template}\n'
+        f'LLM_PROVIDER: {settings.llm_provider}\n'
+        f'HF_MODEL_ID: {settings.hf_model_id}\n'
+        f'HF_ROUTER_URL: {settings.hf_router_url or settings.hf_api_base.rstrip("/") + "/chat/completions"}\n'
+        f'HF_TOKEN: {hf_status}\n'
+        f'LOCAL_OPENAI_API_BASE: {settings.local_openai_api_base}\n'
+        f'LOCAL_OPENAI_MODEL_ID: {settings.local_openai_model_id}',
+        language='bash'
+    )
 
 
 def df_or_empty(rows):
@@ -85,7 +98,7 @@ with tab_agents:
     with st.expander('새 에이전트 추가'):
         with st.form('add_agent'):
             name = st.text_input('Agent name', placeholder='Research Analyst')
-            kind = st.selectbox('Adapter kind', ['mock', 'codex', 'openclaw', 'hermes', 'sandbox'])
+            kind = st.selectbox('Adapter kind', ['mock', 'hf', 'local_openai', 'codex', 'openclaw', 'hermes', 'sandbox'])
             role = st.text_area('Role', placeholder='시장 조사, 리포트 작성, 티켓 요약')
             budget = st.number_input('Monthly budget USD', min_value=0.0, value=5.0, step=1.0)
             submitted = st.form_submit_button('Add agent')
@@ -199,32 +212,61 @@ copy .env.example .env
 streamlit run app.py
 ```
 
-### 2) live 모드 전환
+### 2) Hugging Face API 사용
+`.env` 또는 Streamlit Secrets에 다음 값을 추가합니다.
+```env
+LLM_PROVIDER=hf
+HF_TOKEN=hf_your_token_here
+HF_MODEL_ID=google/gemma-4-26B-A4B-it
+HF_ROUTER_URL=https://router.huggingface.co/v1/chat/completions
+HF_API_BASE=https://router.huggingface.co/v1
+HF_MAX_TOKENS=2048
+HF_TEMPERATURE=0.2
+```
+
+티켓을 만들 때 Assigned agent를 `HF Gemma Analyst`로 선택하면 Hugging Face Router를 호출합니다.
+
+### 2-1) 로컬 Gemma 4 26B 4-bit 사용
+`llama.cpp` 서버 또는 LM Studio/vLLM/SGLang의 OpenAI-compatible 서버를 먼저 켭니다.
+```bash
+llama-server -hf unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_M --host 127.0.0.1 --port 8000
+```
+`.env` 또는 Streamlit Secrets에는 다음 값을 둡니다.
+```env
+LOCAL_OPENAI_API_BASE=http://127.0.0.1:8000/v1
+LOCAL_OPENAI_MODEL_ID=unsloth/gemma-4-26B-A4B-it-GGUF
+LOCAL_OPENAI_API_KEY=
+LOCAL_OPENAI_MAX_TOKENS=2048
+LOCAL_OPENAI_TEMPERATURE=0.2
+```
+티켓을 만들 때 Assigned agent를 `Gemma4 26B 4-bit Analyst`로 선택하면 로컬 4-bit 서버를 호출합니다.
+
+### 3) live 모드 전환
 `.env`에서 다음처럼 변경합니다.
 ```env
 RUN_MODE=live
 ```
 
-### 3) 외부 CLI 설치 후 확인
+### 4) 외부 CLI 설치 후 확인
 ```bash
 codex --version
 openclaw --version
 hermes --version
 ```
 
-### 4) 실제 샌드박스 명령 허용
+### 5) 실제 샌드박스 명령 허용
 기본값은 안전을 위해 false입니다.
 ```env
 SANDBOX_ALLOW_LIVE_COMMANDS=true
 ```
 
-### 5) PostgreSQL 사용
+### 6) PostgreSQL 사용
 ```env
 DATABASE_URL=postgresql+psycopg2://user:password@localhost:5432/agent_company
 ```
 이 경우 `pip install psycopg2-binary`가 추가로 필요할 수 있습니다.
 
-### 6) Paperclip 연동
+### 7) Paperclip 연동
 Paperclip 자체를 별도 실행한 뒤, 이벤트 수신용 API 또는 webhook을 노출했다면:
 ```env
 PAPERCLIP_EVENT_URL=http://localhost:3100/api/your-event-endpoint

@@ -9,9 +9,29 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8', extra='ignore')
 
     run_mode: str = Field(default='dry-run')
+    # Global default LLM provider for company routines: hf, local_openai, mock.
+    llm_provider: str = Field(default='hf')
     database_url: str = Field(default='sqlite:///./data/agent_company.db')
     workspace_root: str = Field(default='./workspace')
     command_timeout_seconds: int = Field(default=600)
+
+    # Hugging Face Inference Providers / Router settings
+    hf_token: str = Field(default='')
+    # HF Router default: hosted Gemma 4 26B. For true local 4-bit, use local_openai settings below.
+    hf_model_id: str = Field(default='google/gemma-4-26B-A4B-it')
+    hf_api_base: str = Field(default='https://router.huggingface.co/v1')
+    # Optional full endpoint. If set, this wins over HF_API_BASE.
+    # Example: https://router.huggingface.co/v1/chat/completions
+    hf_router_url: str = Field(default='')
+    hf_max_tokens: int = Field(default=1024)
+    hf_temperature: float = Field(default=0.2)
+
+    # Local/OpenAI-compatible endpoint for Gemma 4 26B 4-bit GGUF via llama.cpp, vLLM, SGLang, LM Studio, etc.
+    local_openai_api_base: str = Field(default='http://127.0.0.1:8000/v1')
+    local_openai_model_id: str = Field(default='unsloth/gemma-4-26B-A4B-it-GGUF')
+    local_openai_api_key: str = Field(default='')
+    local_openai_max_tokens: int = Field(default=2048)
+    local_openai_temperature: float = Field(default=0.2)
 
     codex_command_template: str = Field(default='codex exec --sandbox workspace-write --skip-git-repo-check {prompt}')
     openclaw_command_template: str = Field(default='openclaw agent --message {prompt} --thinking high')

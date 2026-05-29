@@ -90,6 +90,8 @@ def seed_agents(conn: Any) -> None:
         ('Hermes Memory Agent', 'hermes', '장기 메모리 / 스킬 생성 / 반복 업무', 20.0, 1, now),
         ('Codex Engineer', 'codex', '코드 작성 / 리팩토링 / 테스트 / PR 초안', 30.0, 1, now),
         ('Local Sandbox', 'sandbox', '허용된 로컬 명령 실행 / 로그 수집', 0.0, 1, now),
+        ('HF Gemma Analyst', 'hf', 'Hugging Face Router 기반 Gemma 4 26B 분석 / 요약 / 코드 리뷰', 20.0, 1, now),
+        ('Gemma4 26B 4-bit Analyst', 'local_openai', '로컬 llama.cpp/vLLM/SGLang/LM Studio의 Gemma 4 26B 4-bit OpenAI-compatible 서버 호출', 0.0, 1, now),
     ]
     conn.execute(
         text('INSERT INTO agents(name, kind, role, monthly_budget_usd, active, created_at) VALUES (:name, :kind, :role, :budget, :active, :created_at)'),

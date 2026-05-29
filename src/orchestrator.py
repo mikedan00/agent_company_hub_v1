@@ -14,6 +14,8 @@ from .adapters.base import AgentResult
 from .adapters.cli_template import CliTemplateAdapter
 from .adapters.mock import MockPlannerAdapter
 from .adapters.sandbox import LocalSandboxAdapter
+from .adapters.huggingface import HuggingFaceChatAdapter
+from .adapters.openai_compatible import OpenAICompatibleChatAdapter
 
 
 def build_adapter(kind: str, settings: Settings):
@@ -24,6 +26,27 @@ def build_adapter(kind: str, settings: Settings):
         return CliTemplateAdapter('openclaw', settings.openclaw_command_template, settings.command_timeout_seconds, settings.sandbox_max_output_chars)
     if k == 'hermes':
         return CliTemplateAdapter('hermes', settings.hermes_command_template, settings.command_timeout_seconds, settings.sandbox_max_output_chars)
+    if k in ('hf', 'huggingface', 'huggingface_chat'):
+        return HuggingFaceChatAdapter(
+            token=settings.hf_token,
+            model_id=settings.hf_model_id,
+            api_base=settings.hf_api_base,
+            router_url=settings.hf_router_url,
+            timeout_seconds=settings.command_timeout_seconds,
+            max_output_chars=settings.sandbox_max_output_chars,
+            max_tokens=settings.hf_max_tokens,
+            temperature=settings.hf_temperature,
+        )
+    if k in ('local_openai', 'openai_compatible', 'gemma4_4bit'):
+        return OpenAICompatibleChatAdapter(
+            api_base=settings.local_openai_api_base,
+            model_id=settings.local_openai_model_id,
+            api_key=settings.local_openai_api_key,
+            timeout_seconds=settings.command_timeout_seconds,
+            max_output_chars=settings.sandbox_max_output_chars,
+            max_tokens=settings.local_openai_max_tokens,
+            temperature=settings.local_openai_temperature,
+        )
     if k == 'sandbox':
         return LocalSandboxAdapter(settings.command_timeout_seconds, settings.sandbox_max_output_chars, settings.sandbox_allow_live_commands)
     return MockPlannerAdapter()
@@ -111,8 +134,11 @@ def run_company_routine(engine: Engine, settings: Settings, mission: str) -> lis
     """
     from .db import create_ticket
 
+    provider = (settings.llm_provider or 'hf').lower().strip()
+    primary_llm_agent = 'Gemma4 26B 4-bit Analyst' if provider in ('local_openai', 'gemma4_4bit', 'local') else 'HF Gemma Analyst'
+
     steps = [
-        ('1. 전략/작업 분해', mission, 'Planner', 'high'),
+        ('1. 전략/작업 분해', mission, primary_llm_agent, 'high'),
         ('2. 코드/구현 담당', f'다음 미션을 구현 가능한 작업으로 처리하세요:\n{mission}', 'Codex Engineer', 'high'),
         ('3. 실행/검증 샌드박스', 'git status', 'Local Sandbox', 'normal'),
         ('4. 브라우저/외부 작업 담당', f'외부 서비스, 브라우저, 메시징이 필요한 부분을 처리하거나 체크리스트로 분리하세요:\n{mission}', 'OpenClaw Operator', 'normal'),
